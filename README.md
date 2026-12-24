@@ -2,7 +2,6 @@
 
 An AI customer support assistant for an online coffee equipment store. It answers questions from the store's **real policy documents (RAG)** and its **live product catalog (database tool)**, cites its sources, and hands over to a human when it does not know.
 
-> Demo video: _add your Loom link here_ · Live chat: _add your n8n chat URL here_
 
 ## What it does
 - **Policy questions** ("Can I return opened coffee beans?") are answered with retrieval over the store's documents in a self-hosted Qdrant vector store, with a `Source:` line.
