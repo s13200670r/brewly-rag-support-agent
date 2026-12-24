@@ -1,0 +1,194 @@
+{
+  "id": "brewlyIngest0001",
+  "name": "Brewly RAG · 1. Ingest documents",
+  "nodes": [
+    {
+      "id": "ad7821b8-d201-4ef0-857d-b427368dfb9e",
+      "name": "Upload documents",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "444760ee-fb13-4e5f-adba-7fdce4d19c45",
+      "parameters": {
+        "formTitle": "Brewly knowledge base",
+        "formDescription": "Upload store policy documents (.md, .txt or .pdf). The assistant will learn them in a few seconds.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Documents",
+              "fieldType": "file",
+              "multipleFiles": true,
+              "acceptFileTypes": ".md,.txt,.pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "89e3f592-dbcd-4693-81c8-2acc0af5b847",
+      "name": "One item per file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// The form puts every uploaded file on one item (Documents_0, Documents_1, ...).\n// Split them so each file becomes one item with its file name as `source`.\nconst out = [];\nfor (const item of $input.all()) {\n  for (const file of Object.values(item.binary ?? {})) {\n    // Browsers often upload .md files as application/octet-stream, which the loader rejects.\n    if (/\\.(md|markdown|txt)$/i.test(file.fileName ?? '')) file.mimeType = 'text/plain';\n    out.push({ json: { source: file.fileName }, binary: { data: file } });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "03774dda-6883-49a6-b9c7-a5341aa04946",
+      "name": "Qdrant Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "brewly_docs"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "brewlyQdrantLocal",
+          "name": "Qdrant (local)"
+        }
+      }
+    },
+    {
+      "id": "9d84f491-a8c5-470f-8791-b3c8b5c0440b",
+      "name": "Embeddings Ollama",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        380,
+        220
+      ],
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "credentials": {
+        "ollamaApi": {
+          "id": "brewlyOllamaLocal",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "id": "9c51d0bf-8cbe-4585-b020-2cf9c8a55065",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        580,
+        220
+      ],
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "specificField",
+        "binaryDataKey": "data",
+        "loader": "auto",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "09fdad9f-7bb0-4e73-9279-72591dda0028",
+      "name": "Recursive Character Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "chunkSize": 800,
+        "chunkOverlap": 100,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Upload documents": {
+      "main": [
+        [
+          {
+            "node": "One item per file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per file": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

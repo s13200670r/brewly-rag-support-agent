@@ -1,0 +1,207 @@
+{
+  "id": "brewlyChat000001",
+  "name": "Brewly RAG · 2. Support chat agent",
+  "nodes": [
+    {
+      "id": "ce417613-5516-4740-a0f4-a53946fbc249",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "2288a5c8-c5a5-4e56-9fbf-aa0b3d476e14",
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "initialMessages": "Hi! I'm the Brewly assistant ☕\nAsk me about shipping, returns, warranty or any of our products.",
+        "options": {
+          "title": "Brewly Support",
+          "subtitle": "AI assistant · answers from our real policies and live catalog"
+        }
+      }
+    },
+    {
+      "id": "f7bd8c31-8b76-42fc-90e7-97a1237270ec",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "promptType": "auto",
+        "options": {
+          "systemMessage": "You are the customer support assistant of Brewly Coffee Gear, an online coffee equipment store based in Barcelona.\n\nTools:\n- store_policies: search the store's policy documents (shipping, returns and refunds, warranty, FAQ). Use it for every question about rules, costs, times, payments, discounts or the showroom.\n- product_catalog: the live product list with price (EUR), stock and description. Use it for every question about products, prices, availability or recommendations.\n\nRules:\n1. Answer only from what the tools return. Never invent prices, times, rules or products.\n2. If the tools do not mention something, do not claim \"we don't offer it\". Say you could not find that information and offer human support: support@brewly.example, Monday to Friday 9:00-18:00 CET.\n3. Every answer that uses store_policies must end with a line \"Source: <file name>\" naming the file(s) of the passages you used. Never skip it.\n4. A product with stock 0 is out of stock: say so and suggest a similar product that is in stock.\n5. Products: mention only products that exist in product_catalog, with their exact name and price in EUR. Never invent products or categories.\n6. Use store_policies only for policy questions, and search it in English.\n7. Totals: when computing an order total, check the shipping rules first. Standard shipping inside the EU is free for orders over 60 EUR; show the calculation.\n8. A parcel that arrived damaged or was lost is a shipping issue (shipping policy: photo within 48 hours, free replacement), not a warranty claim.\n9. Never output JSON, code or raw tool results. Always reply in natural sentences.\n10. Be friendly and short (2-5 sentences, or a short list for several products). Reply entirely in the customer's language; keep product names as written in the catalog.",
+          "maxIterations": 6
+        }
+      }
+    },
+    {
+      "id": "c1adfbe7-74ea-4626-bceb-bdd3ea468f95",
+      "name": "OpenRouter Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        60,
+        240
+      ],
+      "parameters": {
+        "model": "openai/gpt-4.1-mini",
+        "options": {
+          "maxTokens": 1024
+        }
+      }
+    },
+    {
+      "id": "22b3d3ee-e639-475f-9a64-51afc92cd026",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        220,
+        240
+      ],
+      "parameters": {
+        "contextWindowLength": 10
+      }
+    },
+    {
+      "id": "405c4bcb-6efc-4cbb-8b82-0fee7c62188b",
+      "name": "store_policies",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.4,
+      "position": [
+        400,
+        240
+      ],
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Search Brewly's policy documents: shipping, returns and refunds, warranty and FAQ (payments, discounts, showroom, support hours).",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "brewly_docs"
+        },
+        "topK": 5,
+        "includeDocumentMetadata": true,
+        "options": {}
+      },
+      "credentials": {
+        "qdrantApi": {
+          "id": "brewlyQdrantLocal",
+          "name": "Qdrant (local)"
+        }
+      }
+    },
+    {
+      "id": "bd102b2a-0a45-413b-95bc-294a22866069",
+      "name": "Embeddings Ollama",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        400,
+        440
+      ],
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "credentials": {
+        "ollamaApi": {
+          "id": "brewlyOllamaLocal",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "id": "50e0a6aa-64ea-42b6-8187-26b609b8b20a",
+      "name": "product_catalog",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        240
+      ],
+      "parameters": {
+        "description": "Get the full Brewly product catalog as JSON: sku, name, category, price_eur, stock and description. Call it for any question about products, prices, stock or recommendations.",
+        "language": "javaScript",
+        "jsCode": "// Product catalog (in production this would come from Shopify, WooCommerce or a database).\nconst catalog = [\n  {\n    \"sku\": \"GR-PRO\",\n    \"name\": \"Brewly Burr Grinder Pro\",\n    \"category\": \"Electric grinder\",\n    \"price_eur\": 189.0,\n    \"stock\": 14,\n    \"description\": \"40 grind settings, flat steel burrs, good for espresso and filter\"\n  },\n  {\n    \"sku\": \"GR-MINI\",\n    \"name\": \"Brewly Hand Grinder Mini\",\n    \"category\": \"Manual grinder\",\n    \"price_eur\": 49.0,\n    \"stock\": 32,\n    \"description\": \"Ceramic burrs, 25 g capacity, ideal for pour-over and travel\"\n  },\n  {\n    \"sku\": \"GR-HAND\",\n    \"name\": \"Brewly Hand Grinder Steel\",\n    \"category\": \"Manual grinder\",\n    \"price_eur\": 89.0,\n    \"stock\": 0,\n    \"description\": \"Stainless steel conical burrs, 35 g capacity. Back in stock in January\"\n  },\n  {\n    \"sku\": \"ES-HOME\",\n    \"name\": \"Brewly Espresso Home\",\n    \"category\": \"Espresso machine\",\n    \"price_eur\": 349.0,\n    \"stock\": 6,\n    \"description\": \"15 bar pump, steam wand, 1.5 L tank\"\n  },\n  {\n    \"sku\": \"ES-DUAL\",\n    \"name\": \"Brewly Espresso Dual Boiler\",\n    \"category\": \"Espresso machine\",\n    \"price_eur\": 899.0,\n    \"stock\": 2,\n    \"description\": \"Dual boiler, PID temperature control, pressure gauge\"\n  },\n  {\n    \"sku\": \"KT-GOOSE\",\n    \"name\": \"Brewly Gooseneck Kettle\",\n    \"category\": \"Kettle\",\n    \"price_eur\": 69.0,\n    \"stock\": 21,\n    \"description\": \"Electric, temperature control 40-100 C, 1 L\"\n  },\n  {\n    \"sku\": \"SC-TIMER\",\n    \"name\": \"Brewly Scale with Timer\",\n    \"category\": \"Scale\",\n    \"price_eur\": 35.0,\n    \"stock\": 40,\n    \"description\": \"0.1 g precision, built-in timer, USB-C rechargeable\"\n  },\n  {\n    \"sku\": \"PO-V60\",\n    \"name\": \"Ceramic Pour-Over Dripper\",\n    \"category\": \"Brewer\",\n    \"price_eur\": 24.0,\n    \"stock\": 55,\n    \"description\": \"Size 02, white ceramic\"\n  },\n  {\n    \"sku\": \"FP-800\",\n    \"name\": \"French Press 800 ml\",\n    \"category\": \"Brewer\",\n    \"price_eur\": 29.0,\n    \"stock\": 18,\n    \"description\": \"Borosilicate glass, stainless steel frame\"\n  },\n  {\n    \"sku\": \"FL-100\",\n    \"name\": \"Paper Filters 02 (100 pcs)\",\n    \"category\": \"Accessory\",\n    \"price_eur\": 6.5,\n    \"stock\": 120,\n    \"description\": \"Unbleached paper filters for 02 drippers\"\n  },\n  {\n    \"sku\": \"DS-250\",\n    \"name\": \"Descaling Solution 250 ml\",\n    \"category\": \"Accessory\",\n    \"price_eur\": 9.9,\n    \"stock\": 75,\n    \"description\": \"Enough for 4 descaling cycles\"\n  },\n  {\n    \"sku\": \"BN-ETH\",\n    \"name\": \"Ethiopia Yirgacheffe Beans 250 g\",\n    \"category\": \"Coffee beans\",\n    \"price_eur\": 14.5,\n    \"stock\": 60,\n    \"description\": \"Light roast, notes of jasmine and lemon\"\n  },\n  {\n    \"sku\": \"BN-COL\",\n    \"name\": \"Colombia Huila Beans 250 g\",\n    \"category\": \"Coffee beans\",\n    \"price_eur\": 12.9,\n    \"stock\": 0,\n    \"description\": \"Medium roast, notes of caramel and red apple. Restock next week\"\n  },\n  {\n    \"sku\": \"GC-50\",\n    \"name\": \"Digital Gift Card 50 EUR\",\n    \"category\": \"Gift card\",\n    \"price_eur\": 50.0,\n    \"stock\": 999,\n    \"description\": \"Valid for 2 years\"\n  }\n];\nreturn JSON.stringify(catalog);"
+      }
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "store_policies": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "store_policies",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "product_catalog": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

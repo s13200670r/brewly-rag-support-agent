@@ -1,0 +1,5 @@
+.env
+*.zip
+eval/results-*.json
+workflows/backup-*/
+.DS_Store
